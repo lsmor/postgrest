@@ -67,9 +67,10 @@ data CoercibleFilter = CoercibleFilter
 
 data CoercibleOrderTerm
   = CoercibleOrderTerm
-    { coField     :: CoercibleField
-    , coDirection :: Maybe OrderDirection
-    , coNullOrder :: Maybe OrderNulls
+    { coField             :: CoercibleField
+    , coAggregateFunction :: Maybe AggregateFunction
+    , coDirection         :: Maybe OrderDirection
+    , coNullOrder         :: Maybe OrderNulls
     }
   | CoercibleOrderRelationTerm
     { coRelation  :: FieldName

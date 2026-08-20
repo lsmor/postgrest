@@ -96,6 +96,109 @@ allowed withConfig = withConfig (baseCfg { configDbAggregates = True }) $
             {"project_id": 2, "total": 1200, "projects": {"name": "Windows 10"}},
             {"project_id": 3, "total": 3200, "projects": {"name": "IOS"}},
             {"project_id": 4, "total": 4100, "projects": {"name": "OSX"}}]|] { matchHeaders = [matchContentTypeJson] }
+
+    context "performing an aggregation and order by such aggregation" $ do
+      it "supports sum() and order by that sum" $
+        get "/project_invoices?select=invoice_total.sum()&order=invoice_total.sum()" `shouldRespondWith`
+          [json|[{"sum":8800}]|] { matchHeaders = [matchContentTypeJson] }
+      it "supports avg() and order by that avg" $
+        get "/project_invoices?select=invoice_total.avg()&order=invoice_total.avg()" `shouldRespondWith`
+          [json|[{"avg":1100.0000000000000000}]|] { matchHeaders = [matchContentTypeJson] }
+      it "supports min() and order by that min" $
+        get "/project_invoices?select=invoice_total.min()&order=invoice_total.min()" `shouldRespondWith`
+          [json|[{ "min": 100 }]|] { matchHeaders = [matchContentTypeJson] }
+      it "supports max() and order by that max" $
+        get "/project_invoices?select=invoice_total.max()&order=invoice_total.max()" `shouldRespondWith`
+          [json|[{ "max": 4000 }]|] { matchHeaders = [matchContentTypeJson] }
+      it "supports count() and order by that count" $
+        get "/project_invoices?select=invoice_total.count()&order=invoice_total.count()" `shouldRespondWith`
+          [json|[{ "count": 8 }]|] { matchHeaders = [matchContentTypeJson] }
+      it "groups by any fields selected that do not have an aggregate applied, then order by sum asc" $
+        get "/project_invoices?select=invoice_total.sum(),invoice_total.max(),invoice_total.min(),project_id&order=invoice_total.sum()" `shouldRespondWith`
+          [json|[
+            {"sum":300,"max":200,"min":100,"project_id":1},
+            {"sum":1200,"max":700,"min":500,"project_id":2},
+            {"sum":3200,"max":2000,"min":1200,"project_id":3},
+            {"sum":4100,"max":4000,"min":100,"project_id":4} ]|]
+          { matchHeaders = [matchContentTypeJson] }
+      it "groups by any fields selected that do not have an aggregate applied, then order by sum desc" $
+        get "/project_invoices?select=invoice_total.sum(),invoice_total.max(),invoice_total.min(),project_id&order=invoice_total.sum().desc" `shouldRespondWith`
+          [json|[
+            {"sum":4100,"max":4000,"min":100,"project_id":4},
+            {"sum":3200,"max":2000,"min":1200,"project_id":3},
+            {"sum":1200,"max":700,"min":500,"project_id":2},
+            {"sum":300,"max":200,"min":100,"project_id":1}
+            ]|]
+          { matchHeaders = [matchContentTypeJson] }
+      it "groups by any fields selected that do not have an aggregate applied, then order by max" $
+        get "/project_invoices?select=invoice_total.sum(),invoice_total.max(),invoice_total.min(),project_id&order=invoice_total.max().asc" `shouldRespondWith`
+          [json|[
+            {"sum":300,"max":200,"min":100,"project_id":1},
+            {"sum":1200,"max":700,"min":500,"project_id":2},
+            {"sum":3200,"max":2000,"min":1200,"project_id":3},
+            {"sum":4100,"max":4000,"min":100,"project_id":4}
+            ]|]
+          { matchHeaders = [matchContentTypeJson] }
+      it "groups by any fields selected that do not have an aggregate applied, then order by max desc" $
+        get "/project_invoices?select=invoice_total.sum(),invoice_total.max(),invoice_total.min(),project_id&order=invoice_total.max().desc" `shouldRespondWith`
+          [json|[
+            {"sum":4100,"max":4000,"min":100,"project_id":4},
+            {"sum":3200,"max":2000,"min":1200,"project_id":3},
+            {"sum":1200,"max":700,"min":500,"project_id":2},
+            {"sum":300,"max":200,"min":100,"project_id":1}
+            ]|]
+          { matchHeaders = [matchContentTypeJson] }
+      it "groups by any fields selected that do not have an aggregate applied, then order by min asc and sum desc" $
+        get "/project_invoices?select=invoice_total.sum(),invoice_total.max(),invoice_total.min(),project_id&order=invoice_total.min(),invoice_total.sum().desc" `shouldRespondWith`
+          [json|[
+            {"sum":4100,"max":4000,"min":100,"project_id":4},
+            {"sum":300,"max":200,"min":100,"project_id":1},
+            {"sum":1200,"max":700,"min":500,"project_id":2},
+            {"sum":3200,"max":2000,"min":1200,"project_id":3}
+            ]|]
+          { matchHeaders = [matchContentTypeJson] }
+      it "supports the use of aliases on fields that will be used in the group by, then order by sum" $
+        get "/project_invoices?select=invoice_total.sum(),invoice_total.max(),invoice_total.min(),pid:project_id&order=invoice_total.sum().desc" `shouldRespondWith`
+          [json|[
+            {"sum":4100,"max":4000,"min":100,"pid":4},
+            {"sum":3200,"max":2000,"min":1200,"pid":3},
+            {"sum":1200,"max":700,"min":500,"pid":2},
+            {"sum":300,"max":200,"min":100,"pid":1}]|]
+          { matchHeaders = [matchContentTypeJson] }
+      it "allows you to specify an alias for the aggregate, then order by that aggregate" $
+        get "/project_invoices?select=total_charged:invoice_total.sum(),project_id&order=invoice_total.sum()" `shouldRespondWith`
+          [json|[
+             {"total_charged":300,"project_id":1},
+             {"total_charged":1200,"project_id":2},
+             {"total_charged":3200,"project_id":3},
+             {"total_charged":4100,"project_id":4}
+             ]|] { matchHeaders = [matchContentTypeJson] }
+      it "allows you to cast the result of the aggregate. Casting should not affect order by" $
+        get "/project_invoices?select=total_charged:invoice_total.sum()::text,project_id&order=invoice_total.sum().asc" `shouldRespondWith`
+          [json|[
+             {"total_charged":"300","project_id":1},
+             {"total_charged":"1200","project_id":2},
+             {"total_charged":"3200","project_id":3},
+             {"total_charged":"4100","project_id":4}
+             ]|] { matchHeaders = [matchContentTypeJson] }
+      {-
+      it "allows you to cast the input argument of the aggregate" $
+        get "/trash_details?select=jsonb_col->>key::integer.sum()&order=jsonb_col->>key::integer.sum()" `shouldRespondWith`
+          [json|[{"sum": 24}]|] { matchHeaders = [matchContentTypeJson] }
+      it "allows the combination of an alias, a before cast, and an after cast" $
+        get "/trash_details?select=s:jsonb_col->>key::integer.sum()::text" `shouldRespondWith`
+          [json|[{"s": "24"}]|] { matchHeaders = [matchContentTypeJson] }
+      it "supports use of aggregates on RPC functions that return table values" $
+        get "/rpc/getallprojects?select=id.max()" `shouldRespondWith`
+          [json|[{"max": 5}]|] { matchHeaders = [matchContentTypeJson] }
+      it "allows the use of an JSON-embedded relationship column as part of the group by" $
+        get "/project_invoices?select=project_id,total:invoice_total.sum(),projects(name)&order=project_id" `shouldRespondWith`
+          [json|[
+            {"project_id": 1, "total": 300,  "projects": {"name": "Windows 7"}},
+            {"project_id": 2, "total": 1200, "projects": {"name": "Windows 10"}},
+            {"project_id": 3, "total": 3200, "projects": {"name": "IOS"}},
+            {"project_id": 4, "total": 4100, "projects": {"name": "OSX"}}]|] { matchHeaders = [matchContentTypeJson] }
+    -}
     context "performing aggregations that involve JSON-embedded relationships" $ do
       it "supports sum()" $
         get "/projects?select=name,project_invoices(invoice_total.sum())" `shouldRespondWith`

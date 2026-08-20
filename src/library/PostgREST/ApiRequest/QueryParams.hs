@@ -771,10 +771,11 @@ pOrder = lexeme (try pOrderRelationTerm <|> pOrderTerm) `sepBy1` char ','
   where
     pOrderTerm = do
       fld <- pField
+      agg <- optionMaybe (try (char '.' *> pAggregation <* string "()"))
       dir <- optionMaybe pOrdDir
       nls <- optionMaybe pNulls <* pEnd <|>
              pEnd $> Nothing
-      return $ OrderTerm fld dir nls
+      return $ OrderTerm fld agg dir nls
 
     pOrderRelationTerm = do
       nam <- pFieldName
@@ -792,6 +793,18 @@ pOrder = lexeme (try pOrderRelationTerm <|> pOrderTerm) `sepBy1` char ','
               try (pDelimiter *> string "desc" $> OrderDesc)
 
     pEnd = try (void $ lookAhead (char ',')) <|> try eof
+
+    pAggregation = choice
+      [ string "sum"   $> Sum
+      , string "avg"   $> Avg
+      , string "count" $> Count
+      -- Using 'try' for "min" and "max" to allow backtracking.
+      -- This is necessary because both start with the same character 'm',
+      -- and without 'try', a partial match on "max" would prevent "min" from being tried.
+      , try (string "max") $> Max
+      , try (string "min") $> Min
+      ]
+
 
 -- |
 -- Parses the elements inside or/and

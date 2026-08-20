@@ -121,9 +121,10 @@ type Depth = Integer
 
 data OrderTerm
   = OrderTerm
-    { otTerm      :: Field
-    , otDirection :: Maybe OrderDirection
-    , otNullOrder :: Maybe OrderNulls
+    { otTerm              :: Field
+    , otAggregateFunction :: Maybe AggregateFunction
+    , otDirection         :: Maybe OrderDirection
+    , otNullOrder         :: Maybe OrderNulls
     }
   | OrderRelationTerm
     { otRelation  :: FieldName

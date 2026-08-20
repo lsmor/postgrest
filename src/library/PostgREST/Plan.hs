@@ -815,13 +815,13 @@ addToManyOrderSelects (Node rp@ReadPlan{order, select, relAggAlias, relSelect, r
     anyAggRelSel = any (\case Spread sels _ -> any (isJust . ssSelAggFunction) sels; _ -> False) relSelect
     (addSprExtraSelects, addSprOrder) = unzip $ zipWith ordToExtraSelsAndSprOrds [1..] order
     ordToExtraSelsAndSprOrds i = \case
-      CoercibleOrderTerm fld dir ordr -> (
+      CoercibleOrderTerm fld agg dir ordr -> (
           (Nothing, CoercibleSelectField fld Nothing Nothing Nothing (Just $ selOrdAlias (cfName fld) i)),
-          CoercibleOrderTerm (unknownField (selOrdAlias (cfName fld) i) []) dir ordr
+          CoercibleOrderTerm (unknownField (selOrdAlias (cfName fld) i) []) agg dir ordr
         )
       CoercibleOrderRelationTerm rel (fld,jp) dir ordr -> (
           (Just rel, CoercibleSelectField (unknownField fld jp) Nothing Nothing Nothing (Just $ selOrdAlias fld i)),
-          CoercibleOrderTerm (unknownField (selOrdAlias fld i) []) dir ordr
+          CoercibleOrderTerm (unknownField (selOrdAlias fld i) []) Nothing dir ordr
         )
     selOrdAlias :: Alias -> Integer -> Alias
     selOrdAlias name i = relAggAlias <> "_" <> name <> "_" <> show i -- add index to avoid collisions in aliases
@@ -864,7 +864,7 @@ addOrders ctx ApiRequest{..} useTargetNames rReq = foldr addOrderToNode (Right r
 
 resolveOrder :: ResolverContext -> OrderTerm -> CoercibleOrderTerm
 resolveOrder _ (OrderRelationTerm a b c d) = CoercibleOrderRelationTerm a b c d
-resolveOrder ctx (OrderTerm fld dir nulls) = CoercibleOrderTerm (resolveTypeOrUnknown ctx fld Nothing) dir nulls
+resolveOrder ctx (OrderTerm fld agg dir nulls) = CoercibleOrderTerm (resolveTypeOrUnknown ctx fld Nothing) agg dir nulls
 
 -- Validates that the related resource on the order is an embedded resource,
 -- e.g. if `clients` is inside the `select` in /projects?order=clients(id)&select=*,clients(*),

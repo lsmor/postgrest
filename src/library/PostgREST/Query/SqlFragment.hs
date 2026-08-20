@@ -353,7 +353,7 @@ pgFmtOrderTerm qi ot =
     maybe mempty nullOrder $ coNullOrder ot])
   where
     fmtOTerm = \case
-      CoercibleOrderTerm{coField=cof}                            -> pgFmtField qi cof
+      CoercibleOrderTerm{coField=cof, coAggregateFunction=agg}   -> pgFmtApplyAggregate agg Nothing (pgFmtField qi cof)
       CoercibleOrderRelationTerm{coRelation, coRelTerm=(fn, jp)} -> pgFmtField (QualifiedIdentifier mempty coRelation) (unknownField fn jp)
 
     direction OrderAsc  = "ASC"
